@@ -163,7 +163,7 @@ export default function ReviewMapScreen() {
 		}, 300);
 
 		rotationTimeout.current = setTimeout(() => {
-			stopRotation.current ? null : startAutoRotate();
+			if (!stopRotation.current) startAutoRotate();
 		}, 3000);
 	};
 
@@ -186,7 +186,6 @@ export default function ReviewMapScreen() {
 				onDidFinishLoadingMap={initCamera}
 				onRegionWillChange={onMapInteraction}
 				onRegionIsChanging={(region) => {
-					setHeading(region.nativeEvent.bearing ?? 0);
 					pitch.current = region.nativeEvent.pitch ?? pitch.current;
 					zoomLevel.current =
 						region.nativeEvent.zoom ?? zoomLevel.current;

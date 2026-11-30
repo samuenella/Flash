@@ -1,4 +1,11 @@
-export const landmarkList = [
+export type Landmark = {
+	landmarkID: string;
+	coordinates: [number, number];
+	answers: string[];
+	labels: string[];
+};
+
+export const landmarkList: Landmark[] = [
 	{
 		landmarkID: "marina_bay_sands",
 		coordinates: [103.86076871266971, 1.283601498743323],
@@ -477,7 +484,7 @@ export const landmarkList = [
 	{
 		landmarkID: "mustafa centre",
 		coordinates: [103.85599395071603, 1.309589490731483],
-		answers: ["mustafa centre"],
+		answers: ["mustafa centre", "mustafa center"],
 		labels: ["Central"],
 	},
 	{

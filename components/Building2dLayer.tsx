@@ -2,7 +2,7 @@
 import React from "react";
 import { Layer } from "@maplibre/maplibre-react-native";
 
-export default function Building2dLayer() {
+function Building2dLayer() {
 	return (
 		<Layer
 			type="fill"
@@ -18,3 +18,5 @@ export default function Building2dLayer() {
 		/>
 	);
 }
+
+export default React.memo(Building2dLayer);

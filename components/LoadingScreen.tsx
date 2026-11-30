@@ -9,9 +9,11 @@ import { colors } from "@/constants/colors";
 
 interface LoadingScreenProps {
     progress?: number; // 0 to 1
+    offline?: boolean;
+    onRetry?: () => void;
 }
 
-export default function LoadingScreen({ progress }: LoadingScreenProps) {
+export default function LoadingScreen({ progress, offline, onRetry }: LoadingScreenProps) {
     const percentage = progress !== undefined ? Math.round(progress * 100) : 0;
 
     return (
@@ -19,7 +21,12 @@ export default function LoadingScreen({ progress }: LoadingScreenProps) {
             source={require("@/assets/images/main_menu_bg.png")}
             style={styles.imageBackground}
         >
-            {progress !== undefined ? (
+            {offline ? (
+                <>
+                    <Text style={styles.messageText}>An internet connection is required to play.</Text>
+                    <Text style={styles.retryText} onPress={onRetry}>Tap here to retry</Text>
+                </>
+            ) : progress !== undefined ? (
                 <>
                     <Text
                         style={{
@@ -77,6 +84,19 @@ const styles = StyleSheet.create({
     progressText: {
         fontSize: 18,
         color: colors.text,
+        fontWeight: "bold",
+    },
+    messageText: {
+        width: "80%",
+        textAlign: "center",
+        fontSize: 22,
+        color: colors.text,
+        fontWeight: "bold",
+    },
+    retryText: {
+        marginTop: 20,
+        fontSize: 18,
+        color: colors.primary,
         fontWeight: "bold",
     },
 });

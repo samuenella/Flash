@@ -28,6 +28,8 @@ export default function FeedbackScreen() {
 	const [confirmFeedback, setConfirmFeedback] = useState(false);
 	const [feedbackText, setFeedbackText] = useState("");
 	const [submissionConfirmation, setSubmissionConfirmation] = useState(false);
+	const [submissionError, setSubmissionError] = useState(false);
+	const [isSubmitting, setIsSubmitting] = useState(false);
 	const { width, height } = useWindowDimensions();
 
 	useEffect(() => {
@@ -150,11 +152,20 @@ export default function FeedbackScreen() {
 									},
 								]}
 								onPress={async () => {
+									if (isSubmitting) return;
 									playSound("button_press");
-									addFeedback(feedbackText); // submit feedback to database
-									setConfirmFeedback(false);
-									setFeedbackText("");
-									setSubmissionConfirmation(true);
+									setIsSubmitting(true);
+									try {
+										await addFeedback(feedbackText);
+										setConfirmFeedback(false);
+										setFeedbackText("");
+										setSubmissionConfirmation(true);
+										setSubmissionError(false);
+									} catch {
+										setSubmissionError(true);
+									} finally {
+										setIsSubmitting(false);
+									}
 								}}
 							>
 								<Image
@@ -199,7 +210,7 @@ export default function FeedbackScreen() {
 						}}
 					>
 						<TutorialCard
-							text="Feedback submitted!"
+												text={submissionError ? "Unable to submit feedback." : "Feedback submitted!"}
 							positionStyle={{ bottom: 80 }}
 						/>
 					</TouchableOpacity>

@@ -2,54 +2,59 @@ import { Stack } from "expo-router";
 import { SettingsProvider } from "@/context/SettingsContext";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { preloadAssets } from "@/utils/preloadAssets";
 import LoadingScreen from "@/components/LoadingScreen";
 import { AudioProvider } from "@/context/AudioContext";
-import * as Network from "expo-network"; // Network check doesn't work LMAOO
+import * as Network from "expo-network";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
 	const [appReady, setAppReady] = useState(false);
 	const [loadingProgress, setLoadingProgress] = useState(0);
-	const networkStatus = useRef(false);
+	const [offline, setOffline] = useState(false);
+	const [retryCount, setRetryCount] = useState(0);
 
 	const [fontsLoaded] = useFonts({
 		Monoton: require("@/assets/fonts/Monoton-Regular.ttf"),
 	});
 
-	const checkNetwork = async () => {
-		const networkState = await Network.getNetworkStateAsync();
-		networkStatus.current =
-			networkState.isInternetReachable === true ? true : false;
-	};
+	useEffect(() => {
+		const subscription = Network.addNetworkStateListener((state) => {
+			if (state.isInternetReachable !== true) {
+				setOffline(true);
+				setAppReady(false);
+			}
+		});
+		return () => subscription.remove();
+	}, []);
 
 	useEffect(() => {
 		// Load font first, then load other assets
 		if (!fontsLoaded) return;
 
-		// Check network
-		checkNetwork();
-
 		async function prepare() {
 			try {
+				setOffline(false);
+				const networkState = await Network.getNetworkStateAsync();
+				if (networkState.isInternetReachable !== true) {
+					setOffline(true);
+					return;
+				}
+
 				// Await images and audio
 				await preloadAssets((progress) => {
 					setLoadingProgress(progress * 0.9);
 				});
-				// Network status check DEV
-				//console.log(networkStatus);
-				if (networkStatus) {
-					setAppReady(true);
-				}
+				setAppReady(true);
 			} catch (e) {
 				console.warn("Error loading assets: ", e);
 			}
 		}
 
 		prepare();
-	}, [fontsLoaded]);
+	}, [fontsLoaded, retryCount]);
 
 	// Hide splash screen when app is ready, splashscreen is what's shown while react native loads
 	useEffect(() => {
@@ -59,7 +64,13 @@ export default function RootLayout() {
 	}, [appReady]);
 
 	if (!appReady) {
-		return <LoadingScreen progress={loadingProgress} />;
+		return (
+			<LoadingScreen
+				progress={offline ? undefined : loadingProgress}
+				offline={offline}
+				onRetry={() => setRetryCount((count) => count + 1)}
+			/>
+		);
 	}
 
 	return (
