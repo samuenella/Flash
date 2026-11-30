@@ -31,7 +31,7 @@ export default function CreditsPage({ onClose }: any) {
 	const developerCredits = [
 		{
 			name: "Samuenella",
-			link: "https://github.com/samuenella",
+			link: "https://www.linkedin.com/in/samuelleongzk/",
 		},
 	];
 
