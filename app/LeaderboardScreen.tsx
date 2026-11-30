@@ -16,7 +16,7 @@ import { useAudio } from "@/context/AudioContext";
 import { icons } from "@/constants/icons";
 import { fonts } from "@/constants/fonts";
 import { colors } from "@/constants/colors";
-import { getLeaderboard, clearLeaderboard } from "@/services/appwrite";
+import { getLeaderboard } from "@/services/appwrite";
 import LongButton from "@/components/LongButton";
 
 type LeaderboardEntry = {
@@ -30,32 +30,16 @@ export default function LeaderboardScreen() {
 	const insets = useSafeAreaInsets();
 	const { playSound } = useAudio();
 	const [top10, setTop10] = useState<LeaderboardEntry[] | null>(null);
+	const [loadError, setLoadError] = useState(false);
 	const { width, height } = useWindowDimensions();
 
 	useEffect(() => {
 		const fetchData = async () => {
-			const data = await getLeaderboard();
-
-			// Check if need clear leaderboard
-			const todayUTC = new Date();
-			todayUTC.setUTCHours(todayUTC.getUTCHours() + 8); // Adjust to UTC+8
-			const lastSubmissionDatetime =
-				data.length > 0 ? new Date(data[0].createdAt) : new Date(); // if no data, take now
-			lastSubmissionDatetime.setUTCHours(
-				lastSubmissionDatetime.getUTCHours() + 8,
-			); // Adjust to UTC+8
-			if (
-				todayUTC.toISOString().slice(0, 10) ===
-				lastSubmissionDatetime.toISOString().slice(0, 10)
-			) {
-				setTop10(
-					data.sort((a, b) => {
-						if (a.Score !== b.Score) return b.Score - a.Score;
-						return a.TimeTaken - b.TimeTaken;
-					}),
-				);
-			} else {
-				clearLeaderboard();
+			try {
+				setTop10(await getLeaderboard());
+			} catch {
+				setLoadError(true);
+				setTop10([]);
 			}
 		};
 
@@ -135,7 +119,11 @@ export default function LeaderboardScreen() {
 						paddingVertical: 20,
 					}}
 				>
-					{top10 === null ? (
+					{loadError ? (
+						<Text style={{ fontSize: 20, fontWeight: "bold" }}>
+							Unable to load leaderboard. Check your connection.
+						</Text>
+					) : top10 === null ? (
 						<>
 							<Text
 								style={{

@@ -1,23 +1,27 @@
 // LandmarkLayer.tsx
 import React from "react";
 import { Layer, GeoJSONSource } from "@maplibre/maplibre-react-native";
-import { FeatureCollection, Geometry, GeoJsonProperties } from "geojson";
 import landmarksGeoJSON from "@/constants/landmarksGeoJSON";
 
-export default function LandmarkLayer({
+const landmarksById = landmarksGeoJSON.reduce((index, feature) => {
+	if (feature.id === undefined) return index;
+	const features = index.get(feature.id) ?? [];
+	features.push(feature);
+	index.set(feature.id, features);
+	return index;
+}, new Map<string | number, typeof landmarksGeoJSON>());
+
+function LandmarkLayer({
 	highlightLandmark,
 	landmarkID,
 }: {
 	highlightLandmark: boolean;
 	landmarkID: string;
 }) {
-	const selected = landmarksGeoJSON.filter((b) => b.id === landmarkID);
-	const selectedFeatureCollection: FeatureCollection<
-		Geometry,
-		GeoJsonProperties
-	> = {
-		type: "FeatureCollection",
-		features: selected ? selected.map((b) => b) : [],
+	const selected = landmarksById.get(landmarkID);
+	const selectedFeatureCollection = {
+		type: "FeatureCollection" as const,
+		features: selected ?? [],
 	};
 
 	return (
@@ -36,3 +40,5 @@ export default function LandmarkLayer({
 		</GeoJSONSource>
 	);
 }
+
+export default React.memo(LandmarkLayer);

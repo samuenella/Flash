@@ -24,18 +24,28 @@ import {
 import { icons } from "@/constants/icons";
 import { colors } from "@/constants/colors";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import * as FileSystem from "expo-file-system/legacy";
 import Building3dLayer from "@/components/Building3dLayer";
 import Building2dLayer from "@/components/Building2dLayer";
 import LandmarkLayer from "@/components/LandmarkLayer";
-import * as FileSystem from "expo-file-system/legacy";
 import { landmarkList } from "@/constants/landmarkList";
 import OptionsPage from "@/components/OptionsPage";
 import { SettingsContext } from "@/context/SettingsContext";
 import { useAudio } from "@/context/AudioContext";
-import { addWrongAnswer } from "@/services/appwrite";
+import { addWrongAnswers, type WrongAnswer } from "@/services/appwrite";
 import { getTodaysQuestions } from "@/utils/dailySeed";
 
+function shuffle<T>(items: T[]) {
+	const result = [...items];
+	for (let i = result.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[result[i], result[j]] = [result[j], result[i]];
+	}
+	return result;
+}
+
 export default function MapScreen() {
+	// DEV, for saving the landmarks to a file (DO NOT DELETE)
 	const landmarksFile = FileSystem.documentDirectory + "landmarks.json";
 
 	const saveGeoJSONToFile = async (geojson: any, fileUri: string) => {
@@ -63,6 +73,8 @@ export default function MapScreen() {
 	// Logic related declarations
 	const [countdown, setCountdown] = useState(30); // DEV
 	const intervalRef = useRef<number | null>(null);
+	const deadlineRef = useRef(0);
+	const lastAnnouncedSecond = useRef(31);
 
 	const stopRotation = useRef(false);
 	const [highlightLandmark, setHighlightLandmark] = useState(true);
@@ -71,10 +83,11 @@ export default function MapScreen() {
 	const randomLandmarks = useRef(
 		label === "Daily"
 			? getTodaysQuestions()
-			: landmarkList
-					.filter((landmark) => landmark.labels.includes(label))
-					.sort(() => 0.5 - Math.random()) // shuffle
-					.slice(0, totalLevels.current),
+			: shuffle(
+					landmarkList.filter((landmark) =>
+						landmark.labels.includes(label),
+					),
+				).slice(0, totalLevels.current),
 	); // take count
 
 	const levelNumber = useRef(0);
@@ -82,6 +95,7 @@ export default function MapScreen() {
 	const wrongAnswerArray = useRef<string[][]>(
 		Array.from({ length: totalLevels.current }, () => []),
 	);
+	const pendingWrongAnswers = useRef<WrongAnswer[]>([]);
 	const timeTakenArray = useRef<number[]>(Array(totalLevels.current).fill(0));
 
 	// UI related declarations
@@ -110,13 +124,13 @@ export default function MapScreen() {
 				nextLandmark();
 			}, 500);
 		} else {
-			// DEV: log wrong answers to Appwrite for analytics
 			playSound("wrong_sfx");
-			addWrongAnswer(
-				label,
-				randomLandmarks.current[levelNumber.current].answers[0],
-				answerText,
-			);
+			pendingWrongAnswers.current.push({
+				category: label,
+				correctAnswer:
+					randomLandmarks.current[levelNumber.current].answers[0],
+				wrongAnswer: answerText,
+			});
 			wrongAnswer();
 		}
 	};
@@ -151,6 +165,12 @@ export default function MapScreen() {
 		]).start();
 	};
 
+	const uploadWrongAnswers = async () => {
+		const answers = pendingWrongAnswers.current;
+		pendingWrongAnswers.current = [];
+		await addWrongAnswers(answers);
+	};
+
 	const nextLandmark = () => {
 		if (intervalRef.current) {
 			clearInterval(intervalRef.current);
@@ -172,7 +192,8 @@ export default function MapScreen() {
 					setCorrectScreen(false);
 				}, 500);
 			}
-			setTimeout(() => {
+			setTimeout(async () => {
+				await uploadWrongAnswers();
 				router.replace({
 					pathname: "/ReviewScreen",
 					params: {
@@ -212,34 +233,32 @@ export default function MapScreen() {
 	};
 
 	const startCountdown = () => {
-		if (intervalRef.current) {
-			//console.log("Countdown already running, clearing first");
-			clearInterval(intervalRef.current);
-			intervalRef.current = null;
-		}
+		if (intervalRef.current) clearTimeout(intervalRef.current);
+		deadlineRef.current = Date.now() + 30_000;
+		lastAnnouncedSecond.current = 31;
 
-		intervalRef.current = setInterval(() => {
-			setCountdown((prev) => {
-				if (prev <= 1) {
-					// stop interval when countdown reaches 0
-					if (intervalRef.current) {
-						clearInterval(intervalRef.current);
-						intervalRef.current = null;
-					}
-					setIsChangingLevel(true);
-					if (levelNumber.current === totalLevels.current - 1) {
-						timeUpSequence();
-					} else {
-						nextLandmark();
-					}
-					return 0;
+		const tick = () => {
+			const seconds = Math.ceil(
+				Math.max(0, deadlineRef.current - Date.now()) / 1000,
+			);
+			setCountdown(seconds);
+			if (seconds === 0) {
+				intervalRef.current = null;
+				setIsChangingLevel(true);
+				if (levelNumber.current === totalLevels.current - 1) {
+					timeUpSequence();
+				} else {
+					nextLandmark();
 				}
-				if (prev <= 10) {
-					playSound("timer_ending");
-				}
-				return prev - 1;
-			});
-		}, 1000);
+				return;
+			}
+			if (seconds <= 10 && seconds !== lastAnnouncedSecond.current) {
+				lastAnnouncedSecond.current = seconds;
+				playSound("timer_ending");
+			}
+			intervalRef.current = setTimeout(tick, 250);
+		};
+		intervalRef.current = setTimeout(tick, 0);
 	};
 
 	const timeUpSequence = () => {
@@ -250,7 +269,8 @@ export default function MapScreen() {
 		timeTakenArray.current[levelNumber.current] =
 			(endTime - timeTakenArray.current[levelNumber.current]) / 1000; // convert to seconds
 		console.log(timeTakenArray.current);
-		setTimeout(() => {
+		setTimeout(async () => {
+			await uploadWrongAnswers();
 			router.replace({
 				pathname: "/ReviewScreen",
 				params: {
@@ -310,7 +330,8 @@ export default function MapScreen() {
 		const y = e.properties?.screenPointY;
 
 		// query without layer filter first
-		const features = await mapRef.current.queryRenderedFeatures([x, y]);
+		if (!mapRef.current) return;
+		await mapRef.current.queryRenderedFeatures([x, y]);
 
 		// console.log(features.features); DEV
 		// console.log(
@@ -342,7 +363,7 @@ export default function MapScreen() {
 		}, 300);
 
 		rotationTimeout.current = setTimeout(() => {
-			stopRotation.current ? null : startAutoRotate();
+			if (!stopRotation.current) startAutoRotate();
 		}, 3000);
 	};
 
@@ -399,7 +420,6 @@ export default function MapScreen() {
 				onDidFinishLoadingMap={initCamera}
 				onRegionWillChange={onMapInteraction}
 				onRegionIsChanging={(region) => {
-					setHeading(region.nativeEvent.bearing ?? 0);
 					pitch.current = region.nativeEvent.pitch ?? pitch.current;
 					zoomLevel.current =
 						region.nativeEvent.zoom ?? zoomLevel.current;
@@ -720,7 +740,7 @@ export default function MapScreen() {
 							textShadowRadius: 4,
 						}}
 					>
-						Time's up
+						Time&apos;s up
 					</Text>
 				</View>
 			)}

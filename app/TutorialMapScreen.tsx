@@ -52,6 +52,8 @@ export default function MapScreen() {
 	// Logic related declarations
 	const [countdown, setCountdown] = useState(30);
 	const intervalRef = useRef<number | null>(null);
+	const deadlineRef = useRef(0);
+	const lastAnnouncedSecond = useRef(31);
 	const stopRotation = useRef(false);
 	const [highlightLandmark, setHighlightLandmark] = useState(true);
 	const tutorialLandmarks = useRef([
@@ -163,25 +165,26 @@ export default function MapScreen() {
 		}
 	};
 	const startCountdown = () => {
-		if (intervalRef.current) return; // prevent multiple intervals
-
-		intervalRef.current = setInterval(() => {
-			setCountdown((prev) => {
-				if (prev <= 1) {
-					// stop interval when countdown reaches 0
-					if (intervalRef.current) {
-						clearInterval(intervalRef.current);
-						intervalRef.current = null;
-						timeUpSequence(); // DEV
-					}
-					return 0;
-				}
-				if (prev <= 10) {
-					playSound("timer_ending");
-				}
-				return prev - 1;
-			});
-		}, 1000);
+		if (intervalRef.current) return;
+		deadlineRef.current = Date.now() + 30_000;
+		lastAnnouncedSecond.current = 31;
+		const tick = () => {
+			const seconds = Math.ceil(
+				Math.max(0, deadlineRef.current - Date.now()) / 1000,
+			);
+			setCountdown(seconds);
+			if (seconds === 0) {
+				intervalRef.current = null;
+				timeUpSequence();
+				return;
+			}
+			if (seconds <= 10 && seconds !== lastAnnouncedSecond.current) {
+				lastAnnouncedSecond.current = seconds;
+				playSound("timer_ending");
+			}
+			intervalRef.current = setTimeout(tick, 250);
+		};
+		intervalRef.current = setTimeout(tick, 0);
 	};
 
 	const timeUpSequence = () => {
@@ -252,7 +255,7 @@ export default function MapScreen() {
 		}, 300);
 
 		rotationTimeout.current = setTimeout(() => {
-			stopRotation.current ? null : startAutoRotate();
+			if (!stopRotation.current) startAutoRotate();
 		}, 3000);
 	};
 
@@ -346,7 +349,6 @@ export default function MapScreen() {
 				logo={false}
 				onRegionWillChange={onMapInteraction}
 				onRegionIsChanging={(region) => {
-					setHeading(region.nativeEvent.bearing ?? 0);
 					pitch.current = region.nativeEvent.pitch ?? pitch.current;
 					zoomLevel.current =
 						region.nativeEvent.zoom ?? zoomLevel.current;
@@ -803,7 +805,7 @@ export default function MapScreen() {
 							textShadowRadius: 4,
 						}}
 					>
-						Time's up!
+						Time&apos;s up!
 					</Text>
 				</View>
 			)}

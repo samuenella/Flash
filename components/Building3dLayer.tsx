@@ -2,7 +2,7 @@
 import React from "react";
 import { Layer } from "@maplibre/maplibre-react-native";
 
-export default function Building3dLayer({
+function Building3dLayer({
 	highlightLandmark,
 }: {
 	highlightLandmark: boolean;
@@ -22,3 +22,5 @@ export default function Building3dLayer({
 		/>
 	);
 }
+
+export default React.memo(Building3dLayer);
