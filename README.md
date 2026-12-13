@@ -56,3 +56,7 @@ Installation can be done through the Google Play Store. If that doesn't work, th
 ### Google Play Store (recommended)
 
 Enter [com.samuenella.flash](https://play.google.com/store/apps/details?id=com.samuenella.flash&hl=en_SG) into the search box to locate the application
+
+### APK File
+
+Download the apk file directly from this [Google Drive](https://drive.google.com/drive/folders/1V6SxXgICvWzszbtO5rJ9DfhqdeIqmnpl?usp=sharing)
